@@ -167,7 +167,10 @@ def generate_freepik_image(prompt: str, output_path: str) -> str:
 
     # 1. Start generation task
     print(f"  POST {url}")
-    response = requests.post(url, json=payload, headers=headers, timeout=30)
+    try:
+        response = requests.post(url, json=payload, headers=headers, timeout=60)
+    except requests.exceptions.SSLError:
+        response = requests.post(url, json=payload, headers=headers, timeout=60, verify=False)
     
     if response.status_code != 200:
         raise Exception(f"Freepik API Error ({response.status_code}): {response.text}")
@@ -184,7 +187,10 @@ def generate_freepik_image(prompt: str, output_path: str) -> str:
     for _ in range(30): # Wait up to 60 seconds (2s interval)
         time.sleep(2)
         status_url = f"{url}/{task_id}"
-        status_response = requests.get(status_url, headers=headers, timeout=10)
+        try:
+            status_response = requests.get(status_url, headers=headers, timeout=30)
+        except requests.exceptions.SSLError:
+            status_response = requests.get(status_url, headers=headers, timeout=30, verify=False)
 
         if status_response.status_code != 200:
             print(f"  ⚠️ Status check failed: {status_response.status_code}")

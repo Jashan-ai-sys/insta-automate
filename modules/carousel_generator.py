@@ -182,18 +182,18 @@ def create_cover_slide(
     
     # 4. Headline (Extra Bold Sans-Serif)
     try:
-        headline_font = ImageFont.truetype("impact.ttf", 90) # Reduced from 110
+        headline_font = ImageFont.truetype("impact.ttf", 65)
     except:
         try:
-            headline_font = ImageFont.truetype("arialbd.ttf", 85)
+            headline_font = ImageFont.truetype("arialbd.ttf", 60)
         except:
-            headline_font = get_font("black", 85)
+            headline_font = get_font("black", 60)
     
     headline = headline.upper()
-    wrapped = textwrap.wrap(headline, width=20) # Increased width for smaller font
+    wrapped = textwrap.wrap(headline, width=25)
     
     # Calculate text height to position it
-    line_height = 95 # Reduced line height
+    line_height = 70
     total_text_height = len(wrapped) * line_height
     
     # Text starts inside the black bar, with padding from top of bar
@@ -253,8 +253,8 @@ def create_text_slide(
     draw.text((INSTAGRAM_SIZE[0] - 50, 50), counter_text, fill=(150, 150, 150), anchor="rt", font=counter_font)
 
     # 4. Title (Top, Bold, Heavy)
-    title_font = get_font("black", 80) # Larger Impact style
-    wrapped_title = textwrap.wrap(title.upper(), width=15)
+    title_font = get_font("black", 55)
+    wrapped_title = textwrap.wrap(title.upper(), width=22)
     
     y = 200
     for line in wrapped_title:
@@ -262,11 +262,11 @@ def create_text_slide(
         draw.text((54, y+4), line, fill=(0,0,0), font=title_font)
         # Text (Accent Color for Title to pop)
         draw.text((50, y), line, fill=colors["accent"], font=title_font)
-        y += 90
+        y += 65
     
     # 5. Body Text (Clean sans-serif)
-    body_font = get_font("regular", 48)
-    wrapped_body = textwrap.wrap(body, width=30)
+    body_font = get_font("regular", 36)
+    wrapped_body = textwrap.wrap(body, width=38)
     
     y += 50
     

@@ -275,7 +275,24 @@ def run_pipeline(
     else:
         print("\n📝 Step 3: Skipping background image...")
     
-    # ===== STEP 4: CREATE CAROUSEL IMAGES =====
+    # ===== STEP 4: COMPANY BRANDING =====
+    branding_data = None
+    try:
+        from modules.company_branding import get_company_branding
+        print("\n🏢 Step 3b: Checking for company branding...")
+        branding_data = get_company_branding(
+            headline=content["headline"],
+            description=news.get("description", ""),
+            output_dir=str(OUTPUT_DIR / "branding")
+        )
+        if branding_data:
+            print(f"   ✓ Branding assets ready for {branding_data['company'].upper()}")
+        else:
+            print("   ℹ️ No specific company detected, skipping branding")
+    except Exception as e:
+        print(f"   ⚠️ Branding detection error: {e}")
+    
+    # ===== STEP 5: CREATE CAROUSEL IMAGES =====
     print("\n🎨 Step 4: Creating carousel images...")
     try:
         carousel_news = {
@@ -292,7 +309,8 @@ def run_pipeline(
             output_dir=str(output_dir),
             theme=theme,
             bg_image_path=bg_image_path,
-            social_proof_path=social_proof_path
+            social_proof_path=social_proof_path,
+            branding_data=branding_data
         )
         
         print(f"   ✓ Created {len(image_paths)} slides")

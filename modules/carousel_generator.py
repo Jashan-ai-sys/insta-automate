@@ -362,7 +362,8 @@ def generate_carousel(
     output_dir: str = None,
     theme: str = "dark",
     bg_image_path: str = None,
-    social_proof_path: str = None
+    social_proof_path: str = None,
+    branding_data: dict = None
 ) -> list:
     """
     Generate a complete Instagram carousel.
@@ -374,6 +375,7 @@ def generate_carousel(
         theme: Color theme
         bg_image_path: Optional background for cover
         social_proof_path: Optional path to tweet screenshot/image
+        branding_data: Optional dict with logo_path, photo_path, person_name
     
     Returns:
         list: Paths to generated images
@@ -403,6 +405,20 @@ def generate_carousel(
         bg_image_path=bg_image_path,
         theme=theme
     )
+    
+    # Apply company branding (logo + CEO photo) if available
+    if branding_data:
+        try:
+            from modules.company_branding import apply_company_branding
+            cover = apply_company_branding(
+                cover_img=cover,
+                logo_path=branding_data.get("logo_path"),
+                photo_path=branding_data.get("photo_path"),
+                person_name=branding_data.get("person_name"),
+            )
+        except Exception as e:
+            print(f"  ⚠️ Branding overlay failed: {e}")
+    
     cover_path = output_dir / "slide_01_cover.jpg"
     cover.save(str(cover_path), "JPEG", quality=95)
     generated_files.append(str(cover_path))

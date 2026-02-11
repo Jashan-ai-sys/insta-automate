@@ -3,6 +3,7 @@ Image Generator Module
 Generates AI images using Pollinations.ai (Flux Model) and fetches stock photos.
 """
 import requests
+from modules.safe_requests import safe_get, safe_post
 import random
 from io import BytesIO
 from PIL import Image
@@ -84,7 +85,7 @@ def generate_ai_image(
         print(f"  Generating AI image (Pollinations/Flux): {prompt[:50]}...")
         
         headers = {"User-Agent": "Mozilla/5.0"}
-        response = requests.get(url, timeout=60, headers=headers)
+        response = safe_get(url, timeout=60, headers=headers)
         
         if response.status_code == 200 and len(response.content) > 10000:
             img = Image.open(BytesIO(response.content))
@@ -167,10 +168,7 @@ def generate_freepik_image(prompt: str, output_path: str) -> str:
 
     # 1. Start generation task
     print(f"  POST {url}")
-    try:
-        response = requests.post(url, json=payload, headers=headers, timeout=60)
-    except requests.exceptions.SSLError:
-        response = requests.post(url, json=payload, headers=headers, timeout=60, verify=False)
+    response = safe_post(url, json=payload, headers=headers, timeout=60)
     
     if response.status_code != 200:
         raise Exception(f"Freepik API Error ({response.status_code}): {response.text}")
@@ -187,10 +185,7 @@ def generate_freepik_image(prompt: str, output_path: str) -> str:
     for _ in range(30): # Wait up to 60 seconds (2s interval)
         time.sleep(2)
         status_url = f"{url}/{task_id}"
-        try:
-            status_response = requests.get(status_url, headers=headers, timeout=30)
-        except requests.exceptions.SSLError:
-            status_response = requests.get(status_url, headers=headers, timeout=30, verify=False)
+        status_response = safe_get(status_url, headers=headers, timeout=30)
 
         if status_response.status_code != 200:
             print(f"  ⚠️ Status check failed: {status_response.status_code}")
@@ -277,7 +272,7 @@ def download_stock_image(query: str, output_path: str = None) -> str:
     if UNSPLASH_ACCESS_KEY:
         try:
             url = f"https://api.unsplash.com/photos/random?query={query}&orientation=portrait&client_id={UNSPLASH_ACCESS_KEY}"
-            response = requests.get(url, timeout=10)
+            response = safe_get(url, timeout=10)
             if response.status_code == 200:
                 data = response.json()
                 img_url = data["urls"]["regular"]
@@ -298,7 +293,7 @@ def download_stock_image(query: str, output_path: str = None) -> str:
 
 
 def download_image(url: str, output_path: str):
-    response = requests.get(url, timeout=15)
+    response = safe_get(url, timeout=15)
     if response.status_code == 200:
         img = Image.open(BytesIO(response.content))
         img = img.convert("RGB")

@@ -4,8 +4,7 @@ Fetches trending AI/tech news from MediaStack API.
 """
 import requests
 import json
-import urllib3
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+from modules.safe_requests import safe_get, safe_post
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional
@@ -187,7 +186,7 @@ def get_trending_news(topic: Optional[str] = None) -> dict:
         "limit": 10,
     }
     
-    response = requests.get(MEDIASTACK_URL, params=params)
+    response = safe_get(MEDIASTACK_URL, params=params)
     
     if response.status_code != 200:
         raise Exception(f"MediaStack API error: {response.status_code} - {response.text}")
@@ -258,10 +257,7 @@ def get_reddit_news(topic: Optional[str] = None) -> dict:
             url = f"https://www.reddit.com/r/{sub}/hot.json?limit=10"
             headers = {"User-Agent": user_agent}
             
-            try:
-                response = requests.get(url, headers=headers, timeout=10)
-            except requests.exceptions.SSLError:
-                response = requests.get(url, headers=headers, timeout=10, verify=False)
+            response = safe_get(url, headers=headers, timeout=10)
             
             if response.status_code != 200:
                 print(f"  ⚠️ Error fetching r/{sub}: {response.status_code}")

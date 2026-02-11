@@ -3,6 +3,7 @@ Twitter/X News Scraper Module
 Fetches the latest AI/tech news from Twitter using Nitter (free, no API key needed).
 """
 import requests
+from modules.safe_requests import safe_get, safe_post
 from bs4 import BeautifulSoup
 from datetime import datetime
 from pathlib import Path
@@ -42,7 +43,7 @@ def get_working_nitter():
     """Find a working Nitter instance."""
     for instance in NITTER_INSTANCES:
         try:
-            response = requests.get(f"{instance}/OpenAI", timeout=5)
+            response = safe_get(f"{instance}/OpenAI", timeout=5)
             if response.status_code == 200:
                 return instance
         except:
@@ -67,7 +68,7 @@ def fetch_latest_tweets(account: str, count: int = 5) -> list:
     
     try:
         url = f"{nitter}/{account}"
-        response = requests.get(url, timeout=10)
+        response = safe_get(url, timeout=10)
         
         if response.status_code != 200:
             return []
@@ -154,7 +155,7 @@ def capture_tweet_screenshot(tweet_url: str, output_path: str = None) -> str:
     for service_url in screenshot_services:
         try:
             headers = {"User-Agent": "Mozilla/5.0"}
-            response = requests.get(service_url, timeout=20, headers=headers)
+            response = safe_get(service_url, timeout=20, headers=headers)
             
             if response.status_code == 200 and response.headers.get("content-type", "").startswith("image"):
                 img = Image.open(BytesIO(response.content))
@@ -270,7 +271,7 @@ def search_twitter_for_topic(topic: str) -> list:
         query = topic.replace(" ", "+")
         url = f"{nitter}/search?f=tweets&q={query}"
         
-        response = requests.get(url, timeout=10)
+        response = safe_get(url, timeout=10)
         
         if response.status_code != 200:
             return []

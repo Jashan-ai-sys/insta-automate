@@ -2,10 +2,20 @@
 Poster Module
 Automates posting to Instagram using Selenium.
 Supports both single videos (Reels) and multi-image Carousels.
+
+Anti-detection measures:
+  - Persistent Chrome profile (reuses real browser fingerprint)
+  - Realistic User-Agent rotation
+  - Advanced JS fingerprint masking (webdriver, plugins, languages, etc.)
+  - Session warmup (scrolls feed before posting)
+  - Human-like random delays with jitter
+  - Posting rate limiter (max 1 post per 2 hours)
+  - Cookie persistence
 """
 import time
 import json
 import os
+import random
 from pathlib import Path
 from datetime import datetime
 from selenium import webdriver
@@ -15,6 +25,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.action_chains import ActionChains
 from webdriver_manager.chrome import ChromeDriverManager
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -22,33 +33,49 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from config.settings import INSTAGRAM_USERNAME, INSTAGRAM_PASSWORD, OUTPUT_DIR
 
 
-# Cookies file for persistent login
+# --- File Paths ---
 COOKIES_FILE = OUTPUT_DIR / "instagram_cookies.json"
+RATE_LIMIT_FILE = OUTPUT_DIR / "last_post_time.json"
+CHROME_PROFILE_DIR = OUTPUT_DIR / "chrome_profile"
 
+
+# --- Realistic User Agents (Windows Chrome latest builds) ---
+USER_AGENTS = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+]
+
+
+# ================================================================
+# ANTI-DETECTION: Chrome Driver Setup
+# ================================================================
 
 def get_driver() -> webdriver.Chrome:
-    """Initialize Chrome WebDriver with appropriate options."""
+    """Initialize Chrome WebDriver with full anti-detection."""
     options = Options()
     
-    # Check if we are running on Linux (likely inside Docker/Cloud)
-    import sys
-    if sys.platform == "linux" or sys.platform == "linux2":
+    # --- 1. Persistent Chrome Profile (KEY: reuses real cookies, cache, fingerprint) ---
+    CHROME_PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    options.add_argument(f"--user-data-dir={str(CHROME_PROFILE_DIR)}")
+    
+    # --- 2. Linux/Docker specific flags ---
+    if sys.platform in ("linux", "linux2"):
         try:
             from pyvirtualdisplay import Display
             display = Display(visible=0, size=(1920, 1080))
             display.start()
             print("  🖥️ Linux detected: Virtual display started")
         except ImportError:
-            print("  ⚠️ pyvirtualdisplay not found! Headless mode might fail.")
+            print("  ⚠️ pyvirtualdisplay not found!")
         except Exception as e:
              print(f"  ⚠️ Could not start virtual display: {e}")
              
-        # Add necessary flags for Docker/Headless
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
         options.add_argument("--disable-gpu")
-        
-        # Low-Memory optimizations for Render/Free Tier
         options.add_argument("--disable-extensions")
         options.add_argument("--disable-software-rasterizer")
         options.add_argument("--disable-component-extensions-with-background-pages")
@@ -59,33 +86,213 @@ def get_driver() -> webdriver.Chrome:
         options.add_argument("--disable-accelerated-2d-canvas")
         options.add_argument("--disable-background-networking")
     
-    # Run in non-headless mode for Instagram (they block headless)
+    # --- 3. Core Anti-Detection Flags ---
     options.add_argument("--start-maximized")
     options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_experimental_option("excludeSwitches", ["enable-automation"])
+    options.add_experimental_option("excludeSwitches", ["enable-automation", "enable-logging"])
     options.add_experimental_option("useAutomationExtension", False)
     
-    # Use desktop user agent (standard Chrome)
-    # options.add_argument(f"user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
+    # --- 4. Realistic User Agent ---
+    user_agent = random.choice(USER_AGENTS)
+    options.add_argument(f"--user-agent={user_agent}")
+    print(f"  🕶️ User-Agent: ...Chrome/{user_agent.split('Chrome/')[1][:5]}")
     
-    # Set desktop window size
-    options.add_argument("--window-size=1920,1080")
+    # --- 5. Window Size (realistic desktop resolution) ---
+    resolutions = [(1920, 1080), (1536, 864), (1440, 900), (1366, 768)]
+    width, height = random.choice(resolutions)
+    options.add_argument(f"--window-size={width},{height}")
     
-    # Disable mobile emulation
-    # mobile_emulation = {
-    #     "deviceMetrics": {"width": 375, "height": 812, "pixelRatio": 3.0},
-    #     "userAgent": mobile_user_agent
-    # }
-    # options.add_experimental_option("mobileEmulation", mobile_emulation)
+    # --- 6. Disable automation signals ---
+    options.add_argument("--disable-infobars")
     
+    # Extra preferences to appear normal
+    prefs = {
+        "credentials_enable_service": False,
+        "profile.password_manager_enabled": False,
+        "profile.default_content_setting_values.notifications": 2,  # Block notification popup
+    }
+    options.add_experimental_option("prefs", prefs)
+    
+    # --- Build Driver ---
     service = Service(ChromeDriverManager().install())
     driver = webdriver.Chrome(service=service, options=options)
     
-    # Remove webdriver property
-    driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
+    # --- 7. Advanced JavaScript Fingerprint Masking ---
+    stealth_js = """
+    // Remove webdriver flag
+    Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
     
+    // Fake plugins (real Chrome has at least 3)
+    Object.defineProperty(navigator, 'plugins', {
+        get: () => [
+            { name: 'Chrome PDF Plugin', filename: 'internal-pdf-viewer' },
+            { name: 'Chrome PDF Viewer', filename: 'mhjfbmdgcfjbbpaeojofohoefgiehjai' },
+            { name: 'Native Client', filename: 'internal-nacl-plugin' }
+        ]
+    });
+    
+    // Override navigator.languages
+    Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+    
+    // Override navigator.platform (match UA)
+    Object.defineProperty(navigator, 'platform', { get: () => 'Win32' });
+    
+    // Fake permissions API behavior
+    const originalQuery = window.navigator.permissions.query;
+    window.navigator.permissions.query = (parameters) => (
+        parameters.name === 'notifications' ?
+            Promise.resolve({ state: Notification.permission }) :
+            originalQuery(parameters)
+    );
+    
+    // Hide automation-related properties
+    delete window.cdc_adoQpoasnfa76pfcZLmcfl_Array;
+    delete window.cdc_adoQpoasnfa76pfcZLmcfl_Promise;
+    delete window.cdc_adoQpoasnfa76pfcZLmcfl_Symbol;
+    
+    // Fake Chrome runtime
+    window.chrome = {
+        runtime: { connect: () => {}, sendMessage: () => {} },
+        loadTimes: () => {},
+        csi: () => {}
+    };
+    
+    // Override Hairline (used by some detection scripts)
+    Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 0 });
+    
+    // Override WebGL vendor/renderer to look like real hardware
+    const getParameter = WebGLRenderingContext.prototype.getParameter;
+    WebGLRenderingContext.prototype.getParameter = function(parameter) {
+        if (parameter === 37445) return 'Intel Inc.';        // UNMASKED_VENDOR_WEBGL
+        if (parameter === 37446) return 'Intel Iris OpenGL Engine';  // UNMASKED_RENDERER_WEBGL
+        return getParameter.apply(this, arguments);
+    };
+    """
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": stealth_js})
+    
+    # Also execute immediately for current page
+    driver.execute_script(stealth_js)
+    
+    print("  ✓ Anti-detection measures applied")
     return driver
 
+
+# ================================================================
+# RATE LIMITER (Prevents posting too frequently)
+# ================================================================
+
+def check_rate_limit(min_gap_minutes: int = 120) -> bool:
+    """Check if enough time has passed since last post. Default: 2 hours."""
+    if not RATE_LIMIT_FILE.exists():
+        return True  # No previous post
+    
+    try:
+        with open(RATE_LIMIT_FILE, "r") as f:
+            data = json.load(f)
+        
+        last_post = datetime.fromisoformat(data.get("last_post_time", "2000-01-01"))
+        elapsed = (datetime.now() - last_post).total_seconds() / 60
+        
+        if elapsed < min_gap_minutes:
+            remaining = int(min_gap_minutes - elapsed)
+            print(f"  ⏳ Rate limit: Please wait {remaining} more minutes before posting again.")
+            return False
+        
+        return True
+    except:
+        return True
+
+
+def record_post_time():
+    """Save the current time as the last post time."""
+    with open(RATE_LIMIT_FILE, "w") as f:
+        json.dump({"last_post_time": datetime.now().isoformat()}, f)
+
+
+# ================================================================
+# HUMAN-LIKE BEHAVIOR
+# ================================================================
+
+def human_delay(min_sec: float = 1.0, max_sec: float = 3.0):
+    """Add random human-like delay with gaussian distribution (more realistic)."""
+    mean = (min_sec + max_sec) / 2
+    std = (max_sec - min_sec) / 4
+    delay = max(min_sec, min(max_sec, random.gauss(mean, std)))
+    time.sleep(delay)
+
+
+def human_scroll(driver: webdriver.Chrome, scrolls: int = 3):
+    """Scroll the page like a human (varies speed and direction)."""
+    for i in range(scrolls):
+        # Random scroll distance (200-600px)
+        distance = random.randint(200, 600)
+        driver.execute_script(f"window.scrollBy(0, {distance});")
+        time.sleep(random.uniform(0.8, 2.5))
+    
+    # Sometimes scroll back up slightly
+    if random.random() < 0.3:
+        driver.execute_script(f"window.scrollBy(0, -{random.randint(50, 150)});")
+        time.sleep(random.uniform(0.5, 1.0))
+
+
+def random_mouse_movement(driver: webdriver.Chrome):
+    """Move mouse to random positions to mimic real user behavior."""
+    try:
+        actions = ActionChains(driver)
+        body = driver.find_element(By.TAG_NAME, "body")
+        
+        # Move to 2-3 random spots
+        for _ in range(random.randint(2, 3)):
+            x_offset = random.randint(50, 500)
+            y_offset = random.randint(50, 400)
+            actions.move_to_element_with_offset(body, x_offset, y_offset)
+            actions.pause(random.uniform(0.3, 0.8))
+        
+        actions.perform()
+    except:
+        pass  # Not critical
+
+
+def warm_up_session(driver: webdriver.Chrome):
+    """
+    Browse Instagram feed for a bit before posting.
+    This makes the session look like a real user, not a bot that logs in just to post.
+    """
+    print("  🔥 Warming up session (browsing feed)...")
+    
+    try:
+        # Visit home
+        driver.get("https://www.instagram.com/")
+        human_delay(3, 5)
+        
+        # Scroll through feed
+        human_scroll(driver, scrolls=random.randint(2, 4))
+        
+        # Maybe click on Explore
+        if random.random() < 0.4:
+            try:
+                explore = driver.find_element(By.CSS_SELECTOR, "svg[aria-label='Explore']")
+                explore.click()
+                human_delay(2, 4)
+                human_scroll(driver, scrolls=random.randint(1, 3))
+                
+                # Go back home
+                driver.get("https://www.instagram.com/")
+                human_delay(2, 3)
+            except:
+                pass
+        
+        # Random mouse movements
+        random_mouse_movement(driver)
+        
+        print("  ✓ Warmup complete")
+    except Exception as e:
+        print(f"  ⚠️ Warmup error (non-critical): {e}")
+
+
+# ================================================================
+# COOKIE / LOGIN MANAGEMENT
+# ================================================================
 
 def save_cookies(driver: webdriver.Chrome):
     """Save cookies for persistent login."""
@@ -115,18 +322,8 @@ def load_cookies(driver: webdriver.Chrome) -> bool:
         return False
 
 
-def human_delay(min_sec: float = 1.0, max_sec: float = 3.0):
-    """Add random human-like delay."""
-    import random
-    delay = random.uniform(min_sec, max_sec)
-    time.sleep(delay)
-
-
 def login_to_instagram(driver: webdriver.Chrome) -> bool:
-    """
-    Log in to Instagram.
-    Returns: bool: True if login successful
-    """
+    """Log in to Instagram with human-like behavior."""
     if not INSTAGRAM_USERNAME or not INSTAGRAM_PASSWORD:
         print("  ⚠️ Instagram credentials not set in .env file")
         return False
@@ -141,7 +338,6 @@ def login_to_instagram(driver: webdriver.Chrome) -> bool:
         driver.refresh()
         human_delay(3, 5)
         
-        # Check if already logged in (look for inbox or profile)
         try:
             driver.find_element(By.CSS_SELECTOR, "svg[aria-label='Direct']")
             print("  ✓ Logged in using saved cookies!")
@@ -149,12 +345,11 @@ def login_to_instagram(driver: webdriver.Chrome) -> bool:
         except:
             pass
     
-    # Manual login
+    # Manual login flow
     try:
-        # Wait for login form
         wait = WebDriverWait(driver, 15)
         
-        # Accept cookies if popup appears
+        # Accept cookies popup
         try:
             accept_btn = wait.until(EC.element_to_be_clickable(
                 (By.XPATH, "//button[contains(text(), 'Accept') or contains(text(), 'Allow')]")
@@ -164,25 +359,25 @@ def login_to_instagram(driver: webdriver.Chrome) -> bool:
         except:
             pass
         
-        # Enter username
+        # Enter username (type like a human - variable speed per character)
         username_input = wait.until(EC.presence_of_element_located(
             (By.CSS_SELECTOR, "input[name='username']")
         ))
         username_input.clear()
         for char in INSTAGRAM_USERNAME:
             username_input.send_keys(char)
-            time.sleep(0.05)
+            time.sleep(random.uniform(0.03, 0.12))  # Variable typing speed
         
-        human_delay(0.5, 1)
+        human_delay(0.5, 1.5)
         
         # Enter password
         password_input = driver.find_element(By.CSS_SELECTOR, "input[name='password']")
         password_input.clear()
         for char in INSTAGRAM_PASSWORD:
             password_input.send_keys(char)
-            time.sleep(0.05)
+            time.sleep(random.uniform(0.03, 0.12))
         
-        human_delay(0.5, 1)
+        human_delay(0.5, 1.5)
         
         # Click login
         login_button = driver.find_element(By.CSS_SELECTOR, "button[type='submit']")
@@ -200,9 +395,7 @@ def login_to_instagram(driver: webdriver.Chrome) -> bool:
         except:
             pass
         
-        # Save cookies
         save_cookies(driver)
-        
         print("  ✓ Login successful!")
         return True
         
@@ -211,18 +404,17 @@ def login_to_instagram(driver: webdriver.Chrome) -> bool:
         print("  ⚠️ Switch to the browser and log in manually!")
         print("  Waiting for login completion...")
         
-        # Wait for user to log in manually
         if wait_for_manual_login(driver):
             save_cookies(driver)
             return True
         return False
+
 
 def wait_for_manual_login(driver: webdriver.Chrome, timeout: int = 300) -> bool:
     """Wait for user to manually log in."""
     start_time = time.time()
     while time.time() - start_time < timeout:
         try:
-            # Check for home icon, profile, or inbox
             if driver.find_elements(By.CSS_SELECTOR, "svg[aria-label='Home']") or \
                driver.find_elements(By.CSS_SELECTOR, "svg[aria-label='Direct']") or \
                driver.find_elements(By.CSS_SELECTOR, "img[alt*='profile picture']"):
@@ -238,7 +430,6 @@ def wait_for_manual_login(driver: webdriver.Chrome, timeout: int = 300) -> bool:
 def handle_popups(driver: webdriver.Chrome):
     """Dismiss common Instagram popups (Notifications, Home Screen)."""
     try:
-        # "Turn on Notifications" -> "Not Now"
         not_now_btns = driver.find_elements(By.XPATH, "//button[contains(text(), 'Not Now')]")
         for btn in not_now_btns:
             try: 
@@ -248,7 +439,6 @@ def handle_popups(driver: webdriver.Chrome):
                     time.sleep(1)
             except: pass
             
-        # "Add to Home Screen" -> "Cancel"
         cancel_btns = driver.find_elements(By.XPATH, "//button[contains(text(), 'Cancel')]")
         for btn in cancel_btns:
             try:
@@ -261,14 +451,23 @@ def handle_popups(driver: webdriver.Chrome):
         pass
 
 
+# ================================================================
+# MAIN POSTING FUNCTION
+# ================================================================
+
 def post_carousel_to_instagram(
     image_paths: list,
     caption: str,
     close_browser: bool = True
 ) -> bool:
     """
-    Post a carousel (multiple images) to Instagram.
+    Post a carousel (multiple images) to Instagram with full anti-detection.
     """
+    # --- Rate Limit Check ---
+    if not check_rate_limit(min_gap_minutes=120):
+        print("  ⚠️ Skipping post due to rate limit. Try again later.")
+        return False
+    
     # Verify images exist
     valid_paths = []
     for p in image_paths:
@@ -292,8 +491,11 @@ def post_carousel_to_instagram(
             
         human_delay(3, 5)
         
-        # Handle "Save Login Info" etc before proceeding
+        # Handle popups
         handle_popups(driver)
+        
+        # --- SESSION WARMUP (browse before posting) ---
+        warm_up_session(driver)
         
         print(f"  Creating new carousel post with {len(valid_paths)} slides...")
         
@@ -301,7 +503,6 @@ def post_carousel_to_instagram(
         create_btn = None
         
         # Check if already in upload flow (Resume)
-        # MUST be inside a dialog to be a valid upload flow
         resume_flow = False
         try:
             if driver.find_elements(By.XPATH, "//div[@role='dialog']//*[contains(text(), 'Crop')]") or \
@@ -316,13 +517,13 @@ def post_carousel_to_instagram(
             print("  Looking for 'New Post' button...")
             
             selectors = [
-                (By.CSS_SELECTOR, "svg[aria-label='New post']"), # Standard
-                (By.XPATH, "//*[@aria-label='New post']"),      # Any element
-                (By.CSS_SELECTOR, "svg[aria-label='New Post']"), # Case variation
-                (By.CSS_SELECTOR, "div[role='button'] svg[aria-label='New post']"), # Nested
-                (By.XPATH, "//span[contains(text(), 'Create')]"), # Desktop Sidebar
-                (By.XPATH, "//div[contains(text(), 'Create')]"),  # Desktop Sidebar alt
-                (By.CSS_SELECTOR, "svg[aria-label='Create']"),   # Desktop Icon
+                (By.CSS_SELECTOR, "svg[aria-label='New post']"),
+                (By.XPATH, "//*[@aria-label='New post']"),
+                (By.CSS_SELECTOR, "svg[aria-label='New Post']"),
+                (By.CSS_SELECTOR, "div[role='button'] svg[aria-label='New post']"),
+                (By.XPATH, "//span[contains(text(), 'Create')]"),
+                (By.XPATH, "//div[contains(text(), 'Create')]"),
+                (By.CSS_SELECTOR, "svg[aria-label='Create']"),
             ]
             
             for by, val in selectors:
@@ -341,7 +542,6 @@ def post_carousel_to_instagram(
                 print("  ⚠️ Button not found. Trying direct URL fallback...")
                 driver.get("https://www.instagram.com/create/select/")
                 human_delay(3, 5)
-                # Check if we are on the selection screen
                 try:
                     wait.until(EC.presence_of_element_located((By.XPATH, "//button[contains(text(), 'Select from computer') or contains(text(), 'Select')]")))
                     print("  ✓ Direct navigation successful")
@@ -354,13 +554,11 @@ def post_carousel_to_instagram(
             human_delay(2, 3)
             
             # Upload images
-            # In Selenium, we send all paths joined by \n to the file input
             try:
                 file_input = wait.until(EC.presence_of_element_located(
                     (By.CSS_SELECTOR, "input[type='file']")
                 ))
             except:
-                # Maybe we need to click "Select from computer" first?
                 try:
                     sel_btn = driver.find_element(By.XPATH, "//button[contains(text(), 'Select')]")
                     sel_btn.click()
@@ -368,7 +566,6 @@ def post_carousel_to_instagram(
                 except:
                     raise Exception("Could not find file input element")
             
-            # Join paths with newline for multiple file upload
             files_to_upload = "\n".join(valid_paths)
             file_input.send_keys(files_to_upload)
             
@@ -376,9 +573,6 @@ def post_carousel_to_instagram(
             human_delay(5, 8)
         
         # Post-upload flow (Next -> Next -> Caption -> Share)
-        
-        # State-driven navigation (Next -> Next -> Share)
-        # We loop until we find the Share button or Caption input
         max_attempts = 5
         for _ in range(max_attempts):
             print("  Analyzing upload state...")
@@ -389,7 +583,7 @@ def post_carousel_to_instagram(
                 share_btn = driver.find_element(By.XPATH, "//div[@role='dialog']//*[contains(text(), 'Share')]")
                 print("  ✓ Found 'Share' button - Ready to post")
                 
-                # Check for caption input if we haven't entered it
+                # Enter caption
                 try:
                     caption_area = None
                     caption_selectors = [
@@ -414,29 +608,28 @@ def post_carousel_to_instagram(
                         caption_area.click()
                         time.sleep(1)
                         import pyperclip
-                        from selenium.webdriver.common.keys import Keys
                         pyperclip.copy(caption)
                         caption_area.send_keys(Keys.CONTROL, "v")
-                        human_delay(2,3)
+                        human_delay(2, 3)
                     else:
                          print("  ⚠️ Could not find caption area (all selectors failed)")
                 except Exception as e:
                     print(f"  ⚠️ Error entering caption: {e}")
                 
+                # Click share
                 share_btn.click()
                 human_delay(10, 15)
+                
+                # --- Record Post Time (rate limiter) ---
+                record_post_time()
+                
                 print("  ✓ Carousel posted successfully!")
                 return True
             except:
                 pass
 
-            # 2. Check for "Write a caption" specifically (sometimes appears before Share becomes clickable?)
-            # Usually Share is always there but disabled? 
-            
-            # 3. Check for Next button (Progress state)
+            # 2. Check for Next button
             try:
-                # We prioritize "Next" only if we are NOT on the Share screen
-                # But we handled Share above.
                 next_btn = driver.find_element(By.XPATH, "//div[@role='dialog']//*[contains(text(), 'Next') or @aria-label='Next']")
                 if next_btn.is_displayed():
                     print("  Found 'Next' button - Clicking...")
@@ -452,12 +645,10 @@ def post_carousel_to_instagram(
 
     except Exception as e:
         print(f"  ✗ Error posting to Instagram: {e}")
-        # Save screenshot for debugging
         if driver:
             try:
                 driver.save_screenshot("debug_posting_error.png")
                 print("  Saved debug screenshot to debug_posting_error.png")
-                # Save HTML
                 with open("debug_page.html", "w", encoding="utf-8") as f:
                     f.write(driver.page_source)
                 print("  Saved debug HTML to debug_page.html")

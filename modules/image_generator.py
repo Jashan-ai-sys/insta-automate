@@ -72,8 +72,8 @@ def generate_ai_image(
             # Fall through to Pollinations
         
     try:
-        # Enhance prompt with "Quality Boosters"
-        quality_boosters = "highly detailed, 8k resolution, cinematic lighting, photorealistic, depth of field, 3d render, octane render, unreal engine 5, masterpiece, sharp focus"
+        # Enhance prompt with cinematic quality boosters
+        quality_boosters = "photorealistic, ultra HD 8k, cinematic dramatic lighting, volumetric fog, ray tracing, professional color grading, shallow depth of field, epic composition, artstation trending"
         enhanced_prompt = f"{prompt}, {quality_boosters}"
         
         # URL encode the prompt
@@ -111,8 +111,10 @@ def generate_imagen_image(prompt: str, output_path: str) -> str:
         
     print(f"  Generating with Nano Banana (Gemini 2.5)...")
     
-    # Enhanced prompt for image generation
-    enhanced_prompt = f"Generate a high quality image of: {prompt}, photorealistic, 8k, highly detailed, cinematic lighting"
+    # Enhanced prompt with cinematic direction
+    enhanced_prompt = f"""Create a stunning, cinematic image of: {prompt}. 
+Style: Hyper-realistic, dramatic volumetric lighting, dark moody atmosphere with vibrant accent colors (neon cyan, electric blue), 
+8k ultra HD, professional photography, shallow depth of field, artstation quality."""
     
     try:
         # Using generate_content for Gemini multimodal models
@@ -157,9 +159,9 @@ def generate_freepik_image(prompt: str, output_path: str) -> str:
         "Accept": "application/json"
     }
 
-    # Enhance prompt slightly but keep it clean for Mystic
+    # Enhanced prompt with strong art direction for Mystic's realism model
     payload = {
-        "prompt": f"{prompt}, highly detailed, cinematic lighting, 8k resolution, photorealistic",
+        "prompt": f"{prompt}, hyper-realistic, cinematic dramatic lighting, dark moody atmosphere, volumetric fog, neon accent highlights, professional color grading, 8k ultra HD",
         "model": "realism", 
         "aspect_ratio": "social_post_4_5",
         "resolution": "4k",
@@ -216,21 +218,31 @@ def generate_dynamic_image_prompt(headline: str, category: str = "General") -> s
         # or return static
         return f"futuristic abstract concept art representing '{headline}', detailed technology, glowing lights, 8k resolution"
 
-    sys_prompt = """You are an expert AI Art Director. 
-    Task: Write a detailed image generation prompt for an AI art model (like Midjourney or Flux).
+    sys_prompt = """You are an elite AI Art Director creating visuals for a 10M+ follower tech Instagram page called "Evolving AI".
+    
+    Task: Write a detailed, cinematic image generation prompt for an AI art model (Midjourney/Flux quality).
     
     Context:
     News Headline: "{headline}"
     Category: "{category}"
     
-    INSTRUCTIONS:
-    1. Visual Style: "Evolving AI" aesthetic (Futuristic, Dark, High Contrast, Neon Accents, 3D Render, Abstract).
-    2. Content: Describe a central object or abstract concept representing the news. 
-    3. NO TEXT: Do not include any text, words, or letters in the image description.
-    4. Quality Boosters: Append these exact keywords at the end: "8k resolution, cinematic lighting, photorealistic, octane render, unreal engine 5, masterpiece".
-    5. Length: 2-3 sentences describing the scene, followed by the boosters.
+    VISUAL DIRECTION:
+    1. Brand Aesthetic: Dark, futuristic, high-contrast with neon accent lighting (cyan, electric blue, purple).
+    2. Composition: Create a HERO SHOT with a strong central subject that tells the story at a glance.
+    3. Mood Board References: Blade Runner 2049, Tron Legacy, Ex Machina, Apple product photography.
+    4. Lighting: Dramatic volumetric lighting, rim lighting, god rays, or neon glow. Dark backgrounds.
+    5. Subject Ideas (pick ONE based on the news):
+       - For AI Models: A glowing brain, neural network visualization, holographic interface
+       - For Hardware/Chips: Macro shot of a futuristic chip, circuit board with energy flowing through it
+       - For Companies: Abstract representation of power/competition (chess pieces, weapons, shields)
+       - For Tools/Apps: A sleek holographic UI floating in dark space, hands interacting with light
+       - For Breakthroughs: Cosmic/space imagery, DNA helixes, scientific visualization
+    6. CRITICAL: NO TEXT, NO WORDS, NO LETTERS, NO NUMBERS in the image.
     
-    Output ONLY the final prompt string.
+    Quality Keywords (ALWAYS append): "8k resolution, cinematic lighting, photorealistic, volumetric fog, 
+    ray tracing, professional color grading, shallow depth of field, dark moody atmosphere with neon accents"
+    
+    Output: Write 2-3 vivid sentences describing the scene + append quality keywords. Output ONLY the prompt.
     """
     
     try:

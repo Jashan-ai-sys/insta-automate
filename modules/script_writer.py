@@ -19,41 +19,48 @@ client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 MODEL_NAME = "gemini-2.5-flash"
 
 
-VIRAL_SCRIPT_PROMPT = """You are an expert short-form video scriptwriter who creates viral content for Instagram Reels and YouTube Shorts.
+VIRAL_SCRIPT_PROMPT = """You are a top-performing short-form video scriptwriter. Your Reels consistently get 1M+ views.
 
-Your style matches "Evolving AI" - punchy, engaging, and informative.
+Channel: "Evolving AI" — fast-paced, hype but credible, sounds like a tech insider sharing breaking intel.
 
 STRUCTURE (for a {duration}-second video):
-1. HOOK (0-3 seconds): Start with a scroll-stopping statement. Use patterns like:
-   - "This AI just made [X] completely free..."
-   - "Stop using [old tool] for this..."
-   - "OpenAI doesn't want you to know this..."
-   - "[Big company] just dropped something insane..."
 
-2. BODY (4-{body_end} seconds): Deliver 3-5 rapid-fire points:
-   - Each point should be one short sentence
-   - Use simple language (8th grade reading level)
-   - Include specific numbers/facts when possible
-   - Build excitement progressively
+1. HOOK (0-3 seconds) — THE MOST IMPORTANT PART. If this fails, viewers scroll away.
+   Use ONE of these proven scroll-stopping patterns:
+   - "This AI just made [expensive thing] completely free"
+   - "Stop what you're doing. [Company] just dropped something insane"
+   - "[Company] doesn't want you to know this, but..."
+   - "Everyone is sleeping on this AI tool"
+   - "In the next 30 seconds, I'll show you [specific outcome]"
+   - "This changes everything about [field/tool]"
+   
+2. BODY (4-{body_end} seconds) — Deliver 3-5 rapid-fire facts:
+   - Each fact = ONE short sentence (max 12 words)
+   - Use specific numbers: "3x faster", "costs zero dollars", "trained on 10 trillion tokens"
+   - Build excitement: start interesting, end MIND-BLOWING
+   - Use contrast: "What used to take 3 hours now takes 5 seconds"
+   - Speak directly to viewer: "You can use this RIGHT NOW"
 
-3. CTA ({cta_start}-{duration} seconds): End with engagement bait:
-   - "Comment 'AI' for the full list"
-   - "Follow for more AI updates"
-   - "Link in bio for the free tool"
+3. CTA ({cta_start}-{duration} seconds) — Drive engagement:
+   - "Comment 'SEND' and I'll DM you the link"
+   - "Follow for daily AI updates that actually matter"
+   - "Save this before it blows up"
+   - "Share this with someone who needs to see this"
 
 RULES:
-- No emojis in the script (they don't work in TTS)
-- Write exactly what should be spoken
-- Keep sentences SHORT (max 15 words each)
+- NO emojis (they don't work in TTS)
+- Write EXACTLY what should be spoken aloud
+- Keep sentences SHORT (max 12 words each)
 - Total word count: approximately {word_count} words
-- Sound excited but natural, not robotic
+- Tone: Excited but credible. Like telling a friend about something amazing you just found.
+- Never say "groundbreaking" or "game-changer" — show WHY it's a game changer instead.
 
 NEWS TO COVER:
 Title: {title}
 Description: {description}
 Source: {source}
 
-Write ONLY the script text, no headers or labels. Start immediately with the hook."""
+Write ONLY the script text. No headers, labels, or formatting. Start immediately with the hook."""
 
 
 def generate_script(
@@ -111,7 +118,8 @@ def estimate_duration(script: str) -> float:
     return word_count / 2.5
 
 
-CAROUSEL_PROMPT = """You are an expert content writer for Instagram carousel posts about AI and technology news.
+CAROUSEL_PROMPT = """You are an elite AI/Tech Instagram content strategist with 10M+ followers. 
+You write carousel posts that consistently go VIRAL (100K+ reach).
 
 Create content for a carousel post (5-6 slides) based on this news:
 
@@ -120,36 +128,41 @@ Description: {description}
 Source: {source}
 Category: {category}
 
-HEADLINE RULES (CRITICAL):
+HEADLINE RULES (CRITICAL — this is your HOOK, it determines if people swipe):
 - The headline MUST be in UPPERCASE.
-- It MUST follow this specific pattern if it's a launch/release news:
-  "[COMPANY] JUST RELEASED [PRODUCT], [KEY BENEFIT/CLAIM]. HERE ARE [X] NEW USE CASES"
+- It MUST create URGENCY + CURIOSITY using one of these proven patterns:
+  - "[COMPANY] JUST RELEASED [PRODUCT] — AND IT CHANGES EVERYTHING"
+  - "[PRODUCT] IS HERE. [SHOCKING CLAIM]. HERE'S WHAT YOU NEED TO KNOW"
+  - "BREAKING: [EVENT]. THIS CHANGES THE ENTIRE [INDUSTRY] GAME"
+  - "FORGET [OLD THING]. [NEW THING] JUST MADE IT OBSOLETE"
+  - "[NUMBER] INSANE THINGS [PRODUCT] CAN DO THAT NO ONE IS TALKING ABOUT"
 - Examples:
-  - "ANTHROPIC JUST RELEASED OPUS 4.6, ITS SMARTEST CLAUDE MODEL YET. HERE ARE POWERFUL NEW USE CASES"
-  - "NVIDIA JUST DROPPED BLACKWELL, THE WORLD'S FASTEST AI CHIP. HERE IS WHY IT MATTERS"
-  - "OPENAI JUST RELEASED SORA, GENERATING REALISTIC VIDEO FROM TEXT. HERE IS WHAT YOU NEED TO KNOW"
+  - "ANTHROPIC JUST RELEASED OPUS 4.6 — THE SMARTEST AI MODEL EVER. HERE ARE 5 INSANE USE CASES"
+  - "FORGET CHATGPT. THIS FREE AI TOOL JUST CHANGED EVERYTHING"
+  - "NVIDIA JUST DROPPED A CHIP THAT MAKES GPT-5 POSSIBLE. HERE'S WHY IT MATTERS"
 
-TONE GUIDELINES:
-- "God Mode Tools": Maximum hype. use phrases like "Game Changer", "Insane", "Impossible".
-- "Model Wars": Competitive and comparative. Use "GPT Killer?", "New King?", "Better than X".
-- "Big Tech Drama": Urgent and serious. Use "Breaking", "Lawsuit", "Banned", "Official".
-- "Hardware & Chips": Focus on power and speed. Use "Fastest", "Monster Chip", "NVIDIA Dominates".
-- "AI Breakthrough": Educational and inspiring.
+TONE GUIDELINES (match these EXACTLY):
+- "God Mode Tools 🎬": Maximum hype. "This is INSANE", "Game Changer", "Jaw-dropping", "I can't believe this is free".
+- "Model Wars ⚔️": Competitive drama. "GPT Killer?", "The New King", "Destroys the competition", "Benchmark SHATTERED".
+- "Big Tech Drama ⚖️": Urgent and serious. "BREAKING", "Major lawsuit", "Banned", "Government steps in".
+- "Hardware & Chips 💾": Power-focused. "Fastest EVER", "100x faster", "Monster chip", "NVIDIA dominates AGAIN".
+- "AI Breakthrough 🚀": Mind-blowing educational. "Scientists stunned", "Never been done before", "This changes everything".
 
-REQUIREMENTS:
-1. HEADLINE: Follow the strict UPPERCASE format above.
-2. POINTS: Break down the news into 4-5 key points/use cases/facts.
-3. Each point should be punchy and standalone (2-3 sentences).
-4. Use simple language (8th grade reading level).
-5. Include specific facts/numbers/benchmarks.
+CONTENT REQUIREMENTS:
+1. HEADLINE: Follow the strict UPPERCASE format above. Make it scroll-stopping.
+2. POINTS: Break down the news into 4-5 key points that make people SHARE the post.
+3. Each point should be punchy, standalone, and tweetable (2-3 sentences max).
+4. Use power words: "insane", "game-changing", "mind-blowing", "revolutionary", "free", "secret".
+5. Include specific facts/numbers/benchmarks ("3x faster", "$0 cost", "1M tokens").
+6. Last point should be a forward-looking statement or opinion that sparks debate.
 
 OUTPUT FORMAT (exactly this structure):
 HEADLINE: [YOUR UPPERCASE HEADLINE HERE]
-POINT1: [First key point]
-POINT2: [Second key point]
-POINT3: [Third key point]
-POINT4: [Fourth key point]
-POINT5: [Fifth key point - optional summary/CTA]
+POINT1: [First key point - the WHAT]
+POINT2: [Second key point - the HOW]
+POINT3: [Third key point - WHY it matters]
+POINT4: [Fourth key point - comparison or benchmark]
+POINT5: [Fifth key point - future implications or hot take]
 """
 
 
@@ -209,47 +222,83 @@ def generate_carousel_content(news_article: dict) -> dict:
 
 def generate_editorial_caption(news_article: dict, content_points: list = None) -> str:
     """
-    Generate a detailed, editorial-style Instagram caption.
+    Generate a viral, editorial-style Instagram caption with strategic hashtags.
     """
     if not client:
-        # Fallback if no key
-        return f"🤖 {news_article.get('title')}\n\n{news_article.get('description')}\n\n#AI #TechNews"
+        return f"🤖 {news_article.get('title')}\n\n{news_article.get('description')}\n\n#AI #TechNews #ArtificialIntelligence"
 
     points_str = "\n".join(content_points) if content_points else ""
     
-    prompt = f"""Write a detailed, editorial-style Instagram caption for this news story:
+    prompt = f"""You are a top-performing Instagram content strategist. Your captions consistently achieve 100K+ reach and 5%+ engagement rates.
+
+Write a VIRAL Instagram caption for this AI/tech news post:
+
 Title: {news_article.get("title")}
 Description: {news_article.get("description")}
 Key Points:
 {points_str}
 
-STYLE GUIDELINES (Evolving AI Style):
-1. OPENING: Start with 2 relevant emojis followed by a ONE-sentence hook that summarizes the biggest impact.
-2. BODY: Write 3-4 short paragraphs (2-3 sentences max each).
-   - Paragraph 1: Explain EXACTLY what happened (The News).
-   - Paragraph 2: Explain HOW it works or specific details.
-   - Paragraph 3: Explain WHY it matters or the bigger picture implication.
-3. TONE: Informative, journalistic, high-signal, zero fluff. No "In a groundbreaking move..." cliches.
-4. ENGAGEMENT: Add a line "What are your thoughts on this? 🤔 💭"
-5. SEPARATOR: Use "___"
-6. CTA: "➡️ Follow for more AI insights and updates."
-7. HASHTAGS: Provide 15 relevant, high-traffic hashtags at the very bottom.
+VIRAL CAPTION FRAMEWORK:
 
-Output ONLY the caption text.
+1. HOOK (First 2 lines — CRITICAL, this is what shows before "...more"):
+   - Start with 2 relevant emojis
+   - Write ONE powerful sentence that creates FOMO or curiosity
+   - Examples: "The AI war just got a new player.", "This tool does in 5 seconds what takes humans 3 hours."
+   - DO NOT start with "In a groundbreaking move" or any cliche
+
+2. BODY (3-4 short paragraphs):
+   - Paragraph 1: WHAT happened (the news, specific facts)
+   - Paragraph 2: HOW it works or key details 
+   - Paragraph 3: WHY it matters (impact on regular people)
+   - Keep each paragraph to 2-3 sentences MAX
+   - Use line breaks between paragraphs for readability
+
+3. ENGAGEMENT HOOK (after body):
+   - Ask a specific, debatable question (NOT generic)
+   - Good: "Do you think this makes ChatGPT obsolete? Drop your answer below 👇"
+   - Bad: "What do you think? 🤔"
+
+4. SEPARATOR: Use "___" on its own line
+
+5. CALL TO ACTION:
+   - "➡️ Follow @evolving.ai for daily AI updates that keep you ahead"
+
+6. HASHTAGS (THIS IS CRITICAL FOR REACH):
+   Write exactly 30 hashtags organized in 3 tiers:
+   
+   TIER 1 — HIGH REACH (10 hashtags, 1M+ posts each):
+   #AI #ArtificialIntelligence #TechNews #Technology #Innovation #MachineLearning #DeepLearning #FutureOfAI #TechTrends #DigitalTransformation
+   
+   TIER 2 — NICHE TARGETED (10 hashtags, 100K-1M posts):
+   Pick from: #AINews #AITools #AIUpdate #GenerativeAI #LLM #NeuralNetwork #AIResearch #AIStartup #TechUpdate #AIRevolution #AITechnology #OpenSource #CloudComputing #DataScience #BigData #TechInnovation
+   
+   TIER 3 — COMMUNITY & TRENDING (10 hashtags, under 100K posts):
+   Pick from: #AIDaily #TechDaily #AIFuture #AICommunity #AIForEveryone #BuildWithAI #LearnAI #AIAgent #AIAutomation #FutureIsAI #TechGeek #AIWorld #TechWorld2026 #AIUpdates #Tech2026
+   
+   IMPORTANT: Also add 2-3 hashtags SPECIFIC to the news topic (company name, product name, technology).
+
+TONE: Informative but exciting. High-signal, zero fluff. Sound like a tech insider sharing alpha.
+
+Output ONLY the caption text with hashtags at the bottom.
 """
     try:
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=prompt,
             config=types.GenerateContentConfig(
-                temperature=0.7,
-                max_output_tokens=800
+                temperature=0.75,
+                max_output_tokens=1200
             )
         )
-        return response.text.strip()
+        caption = response.text.strip()
+        
+        # Clean up any markdown artifacts
+        caption = caption.replace("**", "").replace("```", "")
+        
+        return caption
     except Exception as e:
         print(f"Caption Gen Error: {e}")
-        return f"🤖 {news_article.get('title')}\n\n{news_article.get('description')}\n\n#AI"
+        return f"🤖 {news_article.get('title')}\n\n{news_article.get('description')}\n\n#AI #ArtificialIntelligence #TechNews #MachineLearning #Innovation"
 
 
 if __name__ == "__main__":

@@ -183,6 +183,13 @@ def get_driver() -> webdriver.Chrome:
 
 def check_rate_limit(min_gap_minutes: int = 120) -> bool:
     """Check if enough time has passed since last post. Default: 2 hours."""
+    # Try to download from cloud first (for Cloud Run persistence)
+    try:
+        from modules.cloud_storage import download_rate_limit
+        download_rate_limit(str(RATE_LIMIT_FILE))
+    except:
+        pass
+    
     if not RATE_LIMIT_FILE.exists():
         return True  # No previous post
     
@@ -207,6 +214,12 @@ def record_post_time():
     """Save the current time as the last post time."""
     with open(RATE_LIMIT_FILE, "w") as f:
         json.dump({"last_post_time": datetime.now().isoformat()}, f)
+    # Sync to cloud for persistence
+    try:
+        from modules.cloud_storage import upload_rate_limit
+        upload_rate_limit(str(RATE_LIMIT_FILE))
+    except:
+        pass
 
 
 # ================================================================
@@ -295,15 +308,28 @@ def warm_up_session(driver: webdriver.Chrome):
 # ================================================================
 
 def save_cookies(driver: webdriver.Chrome):
-    """Save cookies for persistent login."""
+    """Save cookies for persistent login (local + cloud)."""
     cookies = driver.get_cookies()
     with open(COOKIES_FILE, "w") as f:
         json.dump(cookies, f)
-    print("  ✓ Cookies saved")
+    print("  ✓ Cookies saved locally")
+    # Sync to cloud for Cloud Run persistence
+    try:
+        from modules.cloud_storage import upload_cookies
+        upload_cookies(str(COOKIES_FILE))
+    except:
+        pass
 
 
 def load_cookies(driver: webdriver.Chrome) -> bool:
-    """Load saved cookies if available."""
+    """Load saved cookies (from cloud first, then local)."""
+    # Try to download from cloud first (for Cloud Run)
+    try:
+        from modules.cloud_storage import download_cookies
+        download_cookies(str(COOKIES_FILE))
+    except:
+        pass
+    
     if not COOKIES_FILE.exists():
         return False
     
@@ -317,6 +343,7 @@ def load_cookies(driver: webdriver.Chrome) -> bool:
             except:
                 pass
         
+        print(f"  ✓ Loaded {len(cookies)} cookies")
         return True
     except:
         return False

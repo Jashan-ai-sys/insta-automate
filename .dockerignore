@@ -1,0 +1,23 @@
+# Git and dev files
+.git
+.gitignore
+.env
+.venv
+__pycache__
+*.pyc
+.gemini
+
+# Output (regenerated at runtime)
+output/
+*.jpg
+*.png
+*.mp4
+
+# Docs
+README.md
+LICENSE
+*.md
+
+# IDE
+.vscode/
+.idea/

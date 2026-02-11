@@ -6,12 +6,13 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV DISPLAY=:99
 
-# Install system dependencies (Chrome, Xvfb)
+# Install system dependencies (Chrome, Xvfb, fonts, clipboard)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     gnupg \
     unzip \
     xvfb \
+    xclip \
     libxi6 \
     libglib2.0-0 \
     libnss3 \
@@ -26,6 +27,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpango-1.0-0 \
     libasound2 \
     libgbm1 \
+    fonts-liberation \
+    fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Google Chrome
@@ -41,13 +44,19 @@ WORKDIR /app
 # Install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-RUN pip install --no-cache-dir pyvirtualdisplay flask gunicorn
 
 # Copy project files
 COPY . .
 
-# Expose port (Render uses $PORT)
+# Create output directories
+RUN mkdir -p /app/output/branding /app/output/chrome_profile
+
+# Expose port for Cloud Run
 EXPOSE 8080
 
-# Run Flask via gunicorn
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--timeout", "300", "app:app"]
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')" || exit 1
+
+# Run Flask via gunicorn with extended timeout (posting can take 3+ minutes)
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--timeout", "600", "--workers", "1", "--threads", "4", "app:app"]

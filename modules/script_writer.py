@@ -300,6 +300,40 @@ Output ONLY the caption text with hashtags at the bottom.
         print(f"Caption Gen Error: {e}")
         return f"🤖 {news_article.get('title')}\n\n{news_article.get('description')}\n\n#AI #ArtificialIntelligence #TechNews #MachineLearning #Innovation"
 
+def generate_influencer_caption(scenario: str) -> str:
+    """
+    Generate a lifestyle Instagram caption for an AI influencer.
+    """
+    if not client:
+        return f"Loving this moment! ✨ {scenario} #vacation #vibes #travel"
+
+    prompt = f"""You are a popular 28-year-old female Instagram travel and lifestyle influencer.
+Write a caption for a photo where you are: {scenario}
+
+RULES:
+- Speak in the first person ("I", "my").
+- Sound natural, authentic, and slightly playful.
+- Keep it relatively short (2-4 sentences max).
+- Include 2-3 relevant emojis in the text.
+- Add 10-15 relevant hashtags at the very bottom (mix of travel, fashion, lifestyle, and location-specific).
+- Do NOT use quotes around the caption.
+- Do NOT sound like a robot or AI.
+"""
+    try:
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.8,
+                max_output_tokens=500
+            )
+        )
+        caption = response.text.strip()
+        return caption.replace('"', '')
+    except Exception as e:
+        print(f"Caption Gen Error: {e}")
+        return f"Living the dream! ✨ #vacation #travel #lifestyle"
+
 
 if __name__ == "__main__":
     # Test the module

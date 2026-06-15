@@ -114,8 +114,13 @@ def get_driver() -> webdriver.Chrome:
     options.add_experimental_option("prefs", prefs)
     
     # --- Build Driver ---
-    service = Service(ChromeDriverManager().install())
-    driver = webdriver.Chrome(service=service, options=options)
+    # Selenium 4.6+ has built-in Selenium Manager to handle drivers automatically
+    try:
+        driver = webdriver.Chrome(options=options)
+    except Exception as e:
+        print(f"  ⚠️ Built-in driver failed, trying fallback: {e}")
+        service = Service(ChromeDriverManager().install())
+        driver = webdriver.Chrome(service=service, options=options)
     
     # --- 7. Advanced JavaScript Fingerprint Masking ---
     stealth_js = """
@@ -183,31 +188,8 @@ def get_driver() -> webdriver.Chrome:
 
 def check_rate_limit(min_gap_minutes: int = 120) -> bool:
     """Check if enough time has passed since last post. Default: 2 hours."""
-    # Try to download from cloud first (for Cloud Run persistence)
-    try:
-        from modules.cloud_storage import download_rate_limit
-        download_rate_limit(str(RATE_LIMIT_FILE))
-    except:
-        pass
-    
-    if not RATE_LIMIT_FILE.exists():
-        return True  # No previous post
-    
-    try:
-        with open(RATE_LIMIT_FILE, "r") as f:
-            data = json.load(f)
-        
-        last_post = datetime.fromisoformat(data.get("last_post_time", "2000-01-01"))
-        elapsed = (datetime.now() - last_post).total_seconds() / 60
-        
-        if elapsed < min_gap_minutes:
-            remaining = int(min_gap_minutes - elapsed)
-            print(f"  ⏳ Rate limit: Please wait {remaining} more minutes before posting again.")
-            return False
-        
-        return True
-    except:
-        return True
+    # Bypassed per user request - always allow posting
+    return True
 
 
 def record_post_time():
@@ -351,10 +333,6 @@ def load_cookies(driver: webdriver.Chrome) -> bool:
 
 def login_to_instagram(driver: webdriver.Chrome) -> bool:
     """Log in to Instagram with human-like behavior."""
-    if not INSTAGRAM_USERNAME or not INSTAGRAM_PASSWORD:
-        print("  ⚠️ Instagram credentials not set in .env file")
-        return False
-    
     print("  Logging in to Instagram...")
     
     driver.get("https://www.instagram.com/")
@@ -371,6 +349,14 @@ def login_to_instagram(driver: webdriver.Chrome) -> bool:
             return True
         except:
             pass
+            
+    if not INSTAGRAM_USERNAME or not INSTAGRAM_PASSWORD:
+        print("  ⚠️ Instagram credentials not set in .env file")
+        print("  ⚠️ Please switch to the browser and log in manually!")
+        if wait_for_manual_login(driver):
+            save_cookies(driver)
+            return True
+        return False
     
     # Manual login flow
     try:
@@ -576,7 +562,24 @@ def post_carousel_to_instagram(
                     print("  ✗ Direct navigation failed or different UI")
                     raise Exception("Could not find 'New Post' button or navigate to create page")
             else:
-                create_btn.click()
+                try:
+                    # Click parent to ensure it registers
+                    driver.execute_script("arguments[0].closest('a, div[role=\"button\"], div[role=\"link\"]').click();", create_btn)
+                except:
+                    create_btn.click()
+                
+                human_delay(1, 2)
+                
+                # New Instagram UI requires clicking "Post" from a dropdown
+                try:
+                    post_menu_btns = driver.find_elements(By.XPATH, "//*[text()='Post']")
+                    for btn in post_menu_btns:
+                        if btn.is_displayed():
+                            driver.execute_script("arguments[0].click();", btn)
+                            human_delay(1, 2)
+                            break
+                except:
+                    pass
                 
             human_delay(2, 3)
             

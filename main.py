@@ -19,6 +19,11 @@ from pathlib import Path
 from datetime import datetime
 import sys
 
+# Fix Windows console encoding
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -34,7 +39,8 @@ def run_pipeline(
     with_bg_image: bool = True,
 
     tweet_url: str = None,
-    force_reddit: bool = False
+    force_reddit: bool = False,
+    mode: str = "news"
 ) -> list:
     """
     Run the carousel generation pipeline.
@@ -53,6 +59,9 @@ def run_pipeline(
     Returns:
         list: Paths to generated carousel images
     """
+    if mode == "influencer":
+        return run_influencer_pipeline(topic=topic, auto_post=auto_post)
+
     from modules.script_writer import generate_carousel_content, generate_editorial_caption
     from modules.carousel_generator import generate_carousel
     from modules.poster import post_carousel_to_instagram
@@ -356,6 +365,148 @@ def run_pipeline(
     
     return image_paths
 
+def run_influencer_pipeline(topic: str, auto_post: bool = False) -> list:
+    """
+    Run the AI Supermodel Influencer pipeline.
+    
+    Args:
+        topic: The lifestyle scenario (e.g., "vacationing in Santorini")
+        auto_post: Whether to auto-post to Instagram
+    """
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    print("\n" + "=" * 60)
+    print("✨ AI INFLUENCER GENERATOR ✨")
+    print("=" * 60)
+    import json
+    import shutil
+    
+    calendar_path = Path(__file__).parent / "content_calendar.json"
+    calendar_data = None
+    caption = ""
+    
+    # If using default topic, try to pull from calendar
+    if topic == "artificial intelligence" and calendar_path.exists():
+        try:
+            with open(calendar_path, "r", encoding="utf-8") as f:
+                calendar_items = json.load(f)
+            
+            if calendar_items and isinstance(calendar_items, list) and len(calendar_items) > 0:
+                calendar_data = calendar_items.pop(0)
+                topic = calendar_data.get("scenario", topic)
+                caption = f"{calendar_data.get('caption', '')}\n\n{calendar_data.get('tags', '')}"
+                
+                # Save updated calendar
+                with open(calendar_path, "w", encoding="utf-8") as f:
+                    json.dump(calendar_items, f, indent=4, ensure_ascii=False)
+                print(f"📅 Loaded Day {calendar_data.get('day', '?')} from content calendar. {len(calendar_items)} days remaining.")
+            else:
+                print("⚠️ Content calendar is empty. Using default topic.")
+        except Exception as e:
+            print(f"⚠️ Error reading content calendar: {e}")
+
+    print(f"\n📸 Scenario: {topic}")
+    
+    from modules.influencer_generator import get_influencer_prompt
+    from modules.image_generator import generate_ai_image
+    from modules.script_writer import generate_influencer_caption
+    import shutil
+    
+    output_dir = OUTPUT_DIR / f"influencer_post_{timestamp}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    
+    # 1. Generate Prompt
+    print("\n✍️  Step 1: Crafting character prompt...")
+    prompt = get_influencer_prompt(topic)
+    
+    # 2. Generate Image
+    print("\n🖼️  Step 2: Generating photorealistic image...")
+    
+    reference_path = Path(__file__).parent / "reference.jpg"
+    ref_param = str(reference_path) if reference_path.exists() else None
+    
+    if ref_param:
+        print(f"   📎 Found reference image: {reference_path.name}")
+        
+    image_path = None
+    try:
+        image_path = generate_ai_image(
+            prompt=prompt,
+            output_path=str(output_dir / "photo_1.jpg"),
+            allow_stock=False,
+            reference_image_path=ref_param
+        )
+        print(f"   ✓ Photo ready: {Path(image_path).name}")
+    except Exception as e:
+        print(f"   ✗ Error generating image: {e}")
+        raise
+        
+    # 3. Generate Caption (or use from calendar)
+    if not caption:
+        print("\n📝 Step 3: Generating lifestyle caption...")
+        caption = generate_influencer_caption(topic)
+    else:
+        print("\n📝 Step 3: Using pre-generated lifestyle caption from calendar...")
+        
+    caption_path = output_dir / "caption.txt"
+    with open(caption_path, "w", encoding="utf-8") as f:
+        f.write(caption)
+    print("   ✓ Caption saved")
+    
+    image_paths = [image_path] if image_path else []
+    
+    # 4. Auto Post (Dual-Posting)
+    if auto_post and image_paths:
+        from modules.poster import post_carousel_to_instagram
+        
+        # 4a. Post the Photo
+        print("\n📱 Step 4a: Posting PHOTO to Instagram...")
+        try:
+            success = post_carousel_to_instagram(image_paths=image_paths, caption=caption)
+            if success:
+                print("   ✓ Photo posted successfully!")
+            else:
+                print("   ✗ Photo posting failed.")
+        except Exception as e:
+            print(f"   ✗ Error posting photo: {e}")
+            
+        # 4b. Generate and Post the Reel
+        print("\n🎬 Step 4b: Generating and Posting REEL (with music)...")
+        from modules.video_generator import create_reel_from_image
+        reel_path = str(output_dir / "reel.mp4")
+        
+        reel_created = create_reel_from_image(
+            image_path=image_path,
+            output_video_path=reel_path,
+            music_folder="music",
+            duration=10
+        )
+        
+        if reel_created:
+            print("📱 Step 4c: Posting REEL to Instagram...")
+            try:
+                reel_success = post_carousel_to_instagram(
+                    image_paths=[reel_path],
+                    caption=caption
+                )
+                if reel_success:
+                    print("   ✓ Reel posted successfully!")
+                else:
+                    print("   ✗ Reel posting failed.")
+            except Exception as e:
+                print(f"   ✗ Error posting reel: {e}")
+        else:
+            print("   ⚠️ Skipping Reel post because video generation failed (no music found or error).")
+            
+    else:
+        print("\n📁 Post ready for manual upload:")
+        print(f"   📂 {output_dir}")
+        print(f"      - {Path(image_path).name if image_path else 'No image'}")
+    
+    print("\n" + "=" * 60)
+    print("✅ INFLUENCER POST GENERATION COMPLETE!")
+    print("=" * 60)
+    
+    return image_paths
 
 def main():
     """CLI entry point."""
@@ -414,6 +565,14 @@ def main():
         help="URL of a specific tweet to embed (overrides automatic scraping)"
     )
     
+    parser.add_argument(
+        "--mode",
+        type=str,
+        choices=["news", "influencer"],
+        default="news",
+        help="Pipeline mode: 'news' for tech carousels, 'influencer' for lifestyle posts"
+    )
+    
     args = parser.parse_args()
     
     try:
@@ -425,7 +584,8 @@ def main():
             theme=args.theme,
             with_bg_image=not args.no_bg,
             tweet_url=args.tweet_url,
-            force_reddit=args.reddit
+            force_reddit=args.reddit,
+            mode=args.mode
         )
     except KeyboardInterrupt:
         print("\n\nPipeline cancelled by user.")

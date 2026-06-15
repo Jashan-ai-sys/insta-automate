@@ -35,10 +35,13 @@ def generate_ai_image(
     prompt: str,
     output_path: str = None,
     size: tuple = (1080, 1350),
-    model: str = "flux"
+    model: str = "flux",
+    allow_stock: bool = True,
+    reference_image_path: str = None
 ) -> str:
     """
-    Generate an AI image using Pollinations.ai (Free, No Key).
+    Generate an AI image using the ChatGPT browser automation bot.
+    Falls back to Freepik/Gemini/Pollinations if ChatGPT fails.
     
     Args:
         prompt: The image description
@@ -53,7 +56,17 @@ def generate_ai_image(
         filename = f"ai_bg_{random.randint(1000, 9999)}.jpg"
         output_path = str(OUTPUT_DIR / filename)
 
-    # 1. Try Freepik Mystic First (Highest Priority)
+    # 1. Try ChatGPT Image Generator First
+    try:
+        from modules.chatgpt_image_generator import generate_image_via_chatgpt
+        print(f"  Generating AI image (ChatGPT Bot): {prompt[:50]}...")
+        result_path = generate_image_via_chatgpt(prompt, output_path, reference_image_path=reference_image_path)
+        if result_path:
+            return result_path
+    except Exception as e:
+        print(f"  ⚠️ ChatGPT Bot generation failed or skipped: {e}")
+
+    # 2. Try Freepik Mystic
     if FREEPIK_API_KEY:
         try:
             print(f"  Generating AI image (Freepik Mystic): {prompt[:50]}...")
@@ -62,7 +75,7 @@ def generate_ai_image(
             print(f"  ⚠️ Freepik generation failed: {e}")
             # Fall through to Gemini
 
-    # 2. Try Gemini Imagen 3 / Nano Banana
+    # 3. Try Gemini Imagen 3 / Nano Banana
     if image_client:
         try:
             print(f"  Generating AI image (Gemini Imagen 3): {prompt[:50]}...")
@@ -94,10 +107,14 @@ def generate_ai_image(
             print("  ✓ AI image generated!")
             return output_path
         else:
+            if not allow_stock:
+                raise Exception("AI generation failed and stock fallback is disabled.")
             print("  ⚠️ AI generation failed, falling back to stock...")
             return download_stock_image(prompt, output_path)
             
     except Exception as e:
+        if not allow_stock:
+            raise Exception(f"AI Generation Error: {e} (Stock fallback disabled)")
         print(f"  ⚠️ AI Generation Error: {e}")
         return download_stock_image(prompt, output_path)
 

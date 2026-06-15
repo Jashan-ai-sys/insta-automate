@@ -19,6 +19,12 @@ FREEPIK_API_KEY = os.getenv("FREEPIK_API_KEY", "")
 INSTAGRAM_USERNAME = os.getenv("INSTAGRAM_USERNAME", "")
 INSTAGRAM_PASSWORD = os.getenv("INSTAGRAM_PASSWORD", "")
 
+# === BROWSER AUTOMATION ===
+CHROME_USER_DATA = os.getenv(
+    "CHROME_USER_DATA", 
+    str(Path.home() / "AppData" / "Local" / "Google" / "Chrome" / "User Data")
+)
+
 # === PATHS ===
 BASE_DIR = Path(__file__).parent.parent
 ASSETS_DIR = BASE_DIR / "assets"

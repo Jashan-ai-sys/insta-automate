@@ -17,3 +17,11 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# Influencer Bot Data (Private)
+browser_profile/
+content_calendar.json
+reference.jpg
+music/
+*.mp4
+test_*.py
